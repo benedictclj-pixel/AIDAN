@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIDAN — Conflict Tracker Intelligence Dashboard</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0a0d14;
+      --surface:     #111827;
+      --surface2:    #1a2234;
+      --border:      #1e2d45;
+      --accent:      #0ea5e9;
+      --accent2:     #6366f1;
+      --danger:      #ef4444;
+      --warn:        #f59e0b;
+      --ok:          #22c55e;
+      --text:        #e2e8f0;
+      --muted:       #64748b;
+      --font:        'Segoe UI', system-ui, sans-serif;
+      --mono:        'Cascadia Code', 'Fira Mono', monospace;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow: hidden;
+    }
+
+    /* ── Layout ───────────────────────────────────────────────────── */
+    .shell {
+      display: grid;
+      grid-template-rows: 48px 1fr;
+      grid-template-columns: 220px 1fr 300px;
+      height: 100vh;
+    }
+
+    /* ── Header ───────────────────────────────────────────────────── */
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 2px;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .logo svg { width: 22px; height: 22px; }
+
+    .header-badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: rgba(239,68,68,.15);
+      color: var(--danger);
+      border: 1px solid rgba(239,68,68,.3);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: .5; }
+    }
+
+    .header-spacer { flex: 1; }
+
+    .header-clock {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .header-user {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: #fff;
+    }
+
+    /* ── Sidebar ──────────────────────────────────────────────────── */
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px 0;
+    }
+
+    .nav-section {
+      padding: 0 12px;
+      margin-bottom: 20px;
+    }
+
+    .nav-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0 8px 8px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .15s;
+      font-size: 13px;
+    }
+
+    .nav-item:hover    { background: var(--surface2); color: var(--text); }
+    .nav-item.active   { background: rgba(14,165,233,.12); color: var(--accent); }
+
+    .nav-item .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      margin-left: auto;
+    }
+
+    .dot-red  { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+    .dot-warn { background: var(--warn);   box-shadow: 0 0 6px var(--warn); }
+    .dot-ok   { background: var(--ok);     box-shadow: 0 0 6px var(--ok); }
+
+    /* ── Main Content ─────────────────────────────────────────────── */
+    main {
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ── Stat Cards ───────────────────────────────────────────────── */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .stat-card .label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-card .value {
+      font-size: 26px;
+      font-weight: 700;
+      font-family: var(--mono);
+      line-height: 1;
+    }
+
+    .stat-card .delta {
+      font-size: 11px;
+      margin-top: 4px;
+      color: var(--muted);
+    }
+
+    .delta-up   { color: var(--danger); }
+    .delta-down { color: var(--ok); }
+
+    .v-red   { color: var(--danger); }
+    .v-warn  { color: var(--warn); }
+    .v-blue  { color: var(--accent); }
+    .v-green { color: var(--ok); }
+
+    /* ── Map Panel ────────────────────────────────────────────────── */
+    .map-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .panel-header .tag {
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 10px;
+      background: rgba(14,165,233,.15);
+      color: var(--accent);
+    }
+
+    .map-canvas {
+      position: relative;
+      height: 300px;
+      background: #0b1320;
+      overflow: hidden;
+    }
+
+    /* SVG world map placeholder */
+    .map-canvas svg { width: 100%; height: 100%; opacity: .35; }
+
+    .conflict-pin {
+      position: absolute;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      transform: translate(-50%,-50%);
+      cursor: pointer;
+    }
+
+    .conflict-pin::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 1px solid currentColor;
+      opacity: .5;
+      animation: ripple 2s infinite;
+    }
+
+    @keyframes ripple {
+      0%   { transform: scale(1); opacity: .5; }
+      100% { transform: scale(2.5); opacity: 0; }
+    }
+
+    .pin-red  { background: var(--danger); color: var(--danger); }
+    .pin-warn { background: var(--warn);   color: var(--warn); }
+    .pin-blue { background: var(--accent); color: var(--accent); }
+
+    /* ── Conflict Table ───────────────────────────────────────────── */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      text-align: left;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(30,45,69,.5);
+      font-size: 12px;
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: var(--surface2); }
+
+    .sev-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .sev-critical { background: rgba(239,68,68,.15);  color: var(--danger); border: 1px solid rgba(239,68,68,.3); }
+    .sev-high     { background: rgba(245,158,11,.15); color: var(--warn);   border: 1px solid rgba(245,158,11,.3); }
+    .sev-medium   { background: rgba(14,165,233,.15); color: var(--accent); border: 1px solid rgba(14,165,233,.3); }
+    .sev-low      { background: rgba(34,197,94,.15);  color: var(--ok);     border: 1px solid rgba(34,197,94,.3); }
+
+    .trend-bar {
+      width: 80px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .trend-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+    }
+
+    /* ── Right Panel ──────────────────────────────────────────────── */
+    .right-panel {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .widget {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .widget-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* ── Timeline ─────────────────────────────────────────────────── */
+    .timeline { display: flex; flex-direction: column; gap: 0; }
+
+    .tl-item {
+      display: flex;
+      gap: 12px;
+      padding: 8px 0;
+      position: relative;
+    }
+
+    .tl-item:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 22px;
+      bottom: -8px;
+      width: 1px;
+      background: var(--border);
+    }
+
+    .tl-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+
+    .tl-body { flex: 1; min-width: 0; }
+
+    .tl-time {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .tl-text {
+      font-size: 12px;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .tl-region {
+      font-size: 10px;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+
+    /* ── Threat Meter ─────────────────────────────────────────────── */
+    .threat-meter {
+      position: relative;
+      height: 10px;
+      background: var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .threat-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--ok) 0%, var(--warn) 60%, var(--danger) 100%);
+    }
+
+    .threat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .threat-label { font-size: 12px; color: var(--text); }
+    .threat-value { font-family: var(--mono); font-size: 12px; color: var(--warn); }
+
+    /* ── Mini Chart ───────────────────────────────────────────────── */
+    .sparkline {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 40px;
+    }
+
+    .spark-bar {
+      flex: 1;
+      border-radius: 2px 2px 0 0;
+      min-height: 4px;
+      transition: opacity .15s;
+    }
+
+    .spark-bar:hover { opacity: .8; }
+
+    /* ── Region List ──────────────────────────────────────────────── */
+    .region-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(30,45,69,.5);
+    }
+
+    .region-item:last-child { border-bottom: none; }
+
+    .region-flag { font-size: 18px; line-height: 1; }
+
+    .region-info { flex: 1; min-width: 0; }
+
+    .region-name { font-size: 12px; font-weight: 600; }
+
+    .region-sub  { font-size: 10px; color: var(--muted); }
+
+    .region-count {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* ── Scrollbar ────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ── Responsive tweaks ────────────────────────────────────────── */
+    @media (max-width: 1100px) {
+      .shell {
+        grid-template-columns: 180px 1fr 260px;
+      }
+      .stat-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ══ Header ══════════════════════════════════════════════════════ -->
+  <header>
+    <div class="logo">
+      <!-- Shield icon -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <polyline points="9 12 11 14 15 10"/>
+      </svg>
+      AIDAN
+    </div>
+    <span class="header-badge">LIVE</span>
+    <div class="header-spacer"></div>
+    <div class="header-clock" id="clock">--:--:-- UTC</div>
+    <div class="header-user">
+      <div class="avatar">OP</div>
+      OPERATOR-1
+    </div>
+  </header>
+
+  <!-- ══ Sidebar ══════════════════════════════════════════════════════ -->
+  <aside>
+    <div class="nav-section">
+      <div class="nav-label">Intelligence</div>
+      <div class="nav-item active">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Overview
+      </div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Global Map
+        <span class="dot dot-red"></span>
+      </div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        Conflict Layers
+        <span class="dot dot-warn"></span>
+      </div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        Activity Feed
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Analysis</div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Trend Analysis
+      </div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Actor Profiles
+        <span class="dot dot-ok"></span>
+      </div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Reports
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">System</div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 0 0 12 2a10 10 0 0 0 0 20 10 10 0 0 0 7.07-2.93"/><path d="M12 8v4l3 3"/></svg>
+        Settings
+      </div>
+      <div class="nav-item">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Access Control
+      </div>
+    </div>
+  </aside>
+
+  <!-- ══ Main ═════════════════════════════════════════════════════════ -->
+  <main>
+
+    <!-- Stat row -->
+    <div class="stat-row">
+      <div class="stat-card">
+        <div class="label">Active Conflicts</div>
+        <div class="value v-red" id="s-active">47</div>
+        <div class="delta delta-up">▲ 3 from yesterday</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Critical Incidents</div>
+        <div class="value v-warn" id="s-critical">12</div>
+        <div class="delta delta-up">▲ 2 last 24h</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Monitored Regions</div>
+        <div class="value v-blue" id="s-regions">89</div>
+        <div class="delta">Across 6 continents</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Intel Sources</div>
+        <div class="value v-green" id="s-sources">214</div>
+        <div class="delta delta-down">▼ 1 offline</div>
+      </div>
+    </div>
+
+    <!-- Map panel -->
+    <div class="map-panel">
+      <div class="panel-header">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        Global Conflict Map
+        <span class="tag">REAL-TIME</span>
+      </div>
+      <div class="map-canvas" id="mapCanvas">
+        <!-- Simplified SVG world outline -->
+        <svg viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+          <!-- North America -->
+          <path d="M80,60 L180,50 L220,80 L240,130 L210,170 L190,200 L160,210 L130,190 L100,160 L70,130 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- South America -->
+          <path d="M150,220 L200,210 L230,240 L240,300 L220,360 L190,380 L160,360 L140,310 L130,260 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- Europe -->
+          <path d="M380,50 L460,45 L490,70 L480,110 L450,120 L420,110 L390,90 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- Africa -->
+          <path d="M380,130 L450,125 L490,155 L500,220 L480,290 L450,330 L410,320 L380,280 L360,220 L360,160 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- Russia/Central Asia -->
+          <path d="M490,40 L700,30 L760,60 L750,110 L680,120 L580,115 L500,100 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- Middle East -->
+          <path d="M490,120 L570,115 L590,145 L570,175 L530,180 L490,160 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- South Asia -->
+          <path d="M590,130 L670,125 L700,160 L680,200 L640,210 L600,190 L580,160 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- East Asia -->
+          <path d="M700,60 L820,55 L860,90 L850,140 L790,150 L730,130 L700,100 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- Southeast Asia -->
+          <path d="M720,160 L800,155 L820,185 L800,215 L760,220 L720,200 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- Australia -->
+          <path d="M750,280 L860,270 L900,300 L890,360 L840,380 L770,370 L730,340 L720,300 Z" fill="none" stroke="#1e2d45" stroke-width="1.5"/>
+          <!-- Grid lines -->
+          <line x1="0" y1="250" x2="1000" y2="250" stroke="#111827" stroke-width="0.5"/>
+          <line x1="500" y1="0" x2="500" y2="500" stroke="#111827" stroke-width="0.5"/>
+        </svg>
+
+        <!-- Conflict pins -->
+        <div class="conflict-pin pin-red"  style="left:52%;top:35%" title="Eastern Europe — Armed Conflict"></div>
+        <div class="conflict-pin pin-red"  style="left:57%;top:40%" title="Middle East — High Tension"></div>
+        <div class="conflict-pin pin-warn" style="left:40%;top:55%" title="Sahel Region — Insurgency"></div>
+        <div class="conflict-pin pin-red"  style="left:64%;top:42%" title="South Asia — Border Dispute"></div>
+        <div class="conflict-pin pin-warn" style="left:17%;top:52%" title="Central America — Civil Unrest"></div>
+        <div class="conflict-pin pin-blue" style="left:81%;top:35%" title="East Asia — Monitoring"></div>
+        <div class="conflict-pin pin-warn" style="left:74%;top:48%" title="Southeast Asia — Tension"></div>
+        <div class="conflict-pin pin-red"  style="left:43%;top:68%" title="Sub-Saharan Africa — Conflict"></div>
+        <div class="conflict-pin pin-warn" style="left:50%;top:30%" title="Caucasus — Dispute"></div>
+      </div>
+    </div>
+
+    <!-- Conflict table -->
+    <div class="table-wrap">
+      <div class="panel-header">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        Active Conflict Registry
+        <span class="tag">47 TRACKED</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Region / Theater</th>
+            <th>Classification</th>
+            <th>Severity</th>
+            <th>Trend</th>
+            <th>Last Update</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="conflictTable"></tbody>
+      </table>
+    </div>
+
+  </main>
+
+  <!-- ══ Right Panel ═══════════════════════════════════════════════════ -->
+  <div class="right-panel">
+
+    <!-- Threat Index -->
+    <div class="widget">
+      <div class="widget-title">Global Threat Index</div>
+      <div class="threat-row">
+        <span class="threat-label">GTIX Score</span>
+        <span class="threat-value" id="gtix">7.4 / 10</span>
+      </div>
+      <div class="threat-meter">
+        <div class="threat-fill" style="width:74%"></div>
+      </div>
+
+      <div style="margin-top:14px">
+        <div class="threat-row">
+          <span class="threat-label" style="font-size:11px;color:var(--muted)">Europe</span>
+          <span class="threat-value" style="color:var(--danger)">8.9</span>
+        </div>
+        <div class="threat-meter"><div class="threat-fill" style="width:89%"></div></div>
+
+        <div class="threat-row" style="margin-top:8px">
+          <span class="threat-label" style="font-size:11px;color:var(--muted)">Middle East</span>
+          <span class="threat-value" style="color:var(--danger)">8.3</span>
+        </div>
+        <div class="threat-meter"><div class="threat-fill" style="width:83%"></div></div>
+
+        <div class="threat-row" style="margin-top:8px">
+          <span class="threat-label" style="font-size:11px;color:var(--muted)">Africa</span>
+          <span class="threat-value" style="color:var(--warn)">6.7</span>
+        </div>
+        <div class="threat-meter"><div class="threat-fill" style="width:67%"></div></div>
+
+        <div class="threat-row" style="margin-top:8px">
+          <span class="threat-label" style="font-size:11px;color:var(--muted)">Asia-Pacific</span>
+          <span class="threat-value" style="color:var(--warn)">5.8</span>
+        </div>
+        <div class="threat-meter"><div class="threat-fill" style="width:58%"></div></div>
+
+        <div class="threat-row" style="margin-top:8px">
+          <span class="threat-label" style="font-size:11px;color:var(--muted)">Americas</span>
+          <span class="threat-value" style="color:var(--ok)">3.2</span>
+        </div>
+        <div class="threat-meter"><div class="threat-fill" style="width:32%"></div></div>
+      </div>
+    </div>
+
+    <!-- Incident Sparkline -->
+    <div class="widget">
+      <div class="widget-title">Incidents — Last 14 Days</div>
+      <div class="sparkline" id="sparkline"></div>
+      <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10px;color:var(--muted)">
+        <span>14d ago</span><span>Today</span>
+      </div>
+    </div>
+
+    <!-- Hot Regions -->
+    <div class="widget">
+      <div class="widget-title">Hot Regions</div>
+      <div id="hotRegions"></div>
+    </div>
+
+    <!-- Recent Events Timeline -->
+    <div class="widget">
+      <div class="widget-title">Recent Events</div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+  </div>
+
+</div><!-- .shell -->
+
+<script>
+  /* ── Clock ──────────────────────────────────────────────────────── */
+  function updateClock() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    document.getElementById('clock').textContent =
+      `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())} UTC`;
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  /* ── Conflict Table Data ────────────────────────────────────────── */
+  const conflicts = [
+    { id:'CF-0471', region:'Eastern Europe / Ukraine Front', type:'Armed Conflict',    sev:'critical', trend:92, updated:'02 min ago', status:'ESCALATING' },
+    { id:'CF-0469', region:'Middle East / Gaza Strip',       type:'Urban Warfare',     sev:'critical', trend:88, updated:'07 min ago', status:'ACTIVE' },
+    { id:'CF-0465', region:'Sudan / Darfur Region',          type:'Civil War',         sev:'critical', trend:80, updated:'14 min ago', status:'ACTIVE' },
+    { id:'CF-0460', region:'Sahel / Mali-Niger Border',      type:'Insurgency',        sev:'high',     trend:72, updated:'23 min ago', status:'ACTIVE' },
+    { id:'CF-0458', region:'South Asia / Kashmir Line',      type:'Border Dispute',    sev:'high',     trend:65, updated:'31 min ago', status:'MONITORING' },
+    { id:'CF-0454', region:'Myanmar / Shan State',           type:'Ethnic Conflict',   sev:'high',     trend:60, updated:'45 min ago', status:'ACTIVE' },
+    { id:'CF-0451', region:'Caucasus / Armenia-Azerbaijan',  type:'Territorial Dispute',sev:'medium',  trend:45, updated:'1 hr ago',  status:'MONITORING' },
+    { id:'CF-0448', region:'Central America / Haiti',        type:'Political Violence', sev:'medium',  trend:50, updated:'1 hr ago',  status:'ACTIVE' },
+    { id:'CF-0443', region:'East Asia / Taiwan Strait',      type:'Military Posturing', sev:'medium',  trend:40, updated:'2 hr ago',  status:'WATCH' },
+    { id:'CF-0441', region:'Somalia / Puntland',             type:'Insurgency',         sev:'high',    trend:70, updated:'2 hr ago',  status:'ACTIVE' },
+  ];
+
+  const statusColor = { ESCALATING:'var(--danger)', ACTIVE:'var(--warn)', MONITORING:'var(--accent)', WATCH:'var(--muted)' };
+  const trendColor  = v => v >= 75 ? 'var(--danger)' : v >= 50 ? 'var(--warn)' : 'var(--accent)';
+
+  const tbody = document.getElementById('conflictTable');
+  conflicts.forEach(c => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-family:var(--mono);color:var(--muted);font-size:11px">${c.id}</td>
+      <td style="font-weight:500">${c.region}</td>
+      <td style="color:var(--muted)">${c.type}</td>
+      <td><span class="sev-badge sev-${c.sev}">${c.sev}</span></td>
+      <td>
+        <div class="trend-bar">
+          <div class="trend-bar-fill" style="width:${c.trend}%;background:${trendColor(c.trend)}"></div>
+        </div>
+      </td>
+      <td style="color:var(--muted);font-size:11px">${c.updated}</td>
+      <td style="color:${statusColor[c.status]};font-size:11px;font-weight:600">${c.status}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  /* ── Sparkline ──────────────────────────────────────────────────── */
+  const sparkData = [14, 18, 12, 22, 19, 25, 28, 21, 30, 26, 33, 29, 35, 31];
+  const maxSpark   = Math.max(...sparkData);
+  const sparkEl    = document.getElementById('sparkline');
+  const sparkColors= ['#ef4444','#f59e0b','#ef4444','#f59e0b','#6366f1','#ef4444','#f59e0b','#6366f1','#ef4444','#f59e0b','#ef4444','#f59e0b','#ef4444','#0ea5e9'];
+
+  sparkData.forEach((v, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'spark-bar';
+    bar.style.height = `${(v / maxSpark) * 100}%`;
+    bar.style.background = sparkColors[i];
+    bar.title = `Day ${i + 1}: ${v} incidents`;
+    sparkEl.appendChild(bar);
+  });
+
+  /* ── Hot Regions ────────────────────────────────────────────────── */
+  const regions = [
+    { flag:'🇺🇦', name:'Ukraine',     sub:'Eastern Europe',  count:23, color:'var(--danger)' },
+    { flag:'🇵🇸', name:'Gaza / WB',   sub:'Middle East',     count:18, color:'var(--danger)' },
+    { flag:'🇸🇩', name:'Sudan',       sub:'East Africa',     count:12, color:'var(--warn)' },
+    { flag:'🇲🇱', name:'Mali',        sub:'West Africa',     count: 9, color:'var(--warn)' },
+    { flag:'🇲🇲', name:'Myanmar',     sub:'Southeast Asia',  count: 7, color:'var(--accent)' },
+  ];
+
+  const regEl = document.getElementById('hotRegions');
+  regions.forEach(r => {
+    regEl.innerHTML += `
+      <div class="region-item">
+        <div class="region-flag">${r.flag}</div>
+        <div class="region-info">
+          <div class="region-name">${r.name}</div>
+          <div class="region-sub">${r.sub}</div>
+        </div>
+        <div class="region-count" style="color:${r.color}">${r.count}</div>
+      </div>
+    `;
+  });
+
+  /* ── Timeline Events ────────────────────────────────────────────── */
+  const events = [
+    { time:'02:14',  text:'Artillery exchange reported near front line',           region:'Eastern Europe', color:'var(--danger)' },
+    { time:'01:48',  text:'Humanitarian corridor negotiations stalled',            region:'Middle East',    color:'var(--warn)' },
+    { time:'01:22',  text:'New armed group faction identified in Sahel',           region:'West Africa',    color:'var(--warn)' },
+    { time:'00:55',  text:'Satellite imagery shows troop buildup (CF-0458)',       region:'South Asia',     color:'var(--accent)' },
+    { time:'00:31',  text:'Ceasefire holding in Caucasus — 48h monitoring',        region:'Caucasus',       color:'var(--ok)' },
+    { time:'00:08',  text:'SIGINT anomaly detected — escalation risk elevated',    region:'East Asia',      color:'var(--danger)' },
+  ];
+
+  const tlEl = document.getElementById('timeline');
+  events.forEach(e => {
+    tlEl.innerHTML += `
+      <div class="tl-item">
+        <div class="tl-dot" style="background:${e.color}"></div>
+        <div class="tl-body">
+          <div class="tl-time">${e.time} UTC</div>
+          <div class="tl-text">${e.text}</div>
+          <div class="tl-region">${e.region}</div>
+        </div>
+      </div>
+    `;
+  });
+
+  /* ── Simulated live counter drift ──────────────────────────────── */
+  let activeCount = 47;
+  setInterval(() => {
+    // Occasional micro-fluctuation on the active count
+    const delta = Math.random() < 0.3 ? (Math.random() < 0.5 ? 1 : -1) : 0;
+    activeCount = Math.max(44, Math.min(52, activeCount + delta));
+    document.getElementById('s-active').textContent = activeCount;
+  }, 8000);
+</script>
+</body>
+</html>
